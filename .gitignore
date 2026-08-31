@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.*
+*.env
+*.pem
+*.key
+*私钥*
+*密钥*
+*助记词*

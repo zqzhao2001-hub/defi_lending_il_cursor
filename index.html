@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEX 无常损失模拟计算器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f1118;
+            --bg-secondary: #1a1d2e;
+            --bg-card: #222640;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --cyan: #06b6d4;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 1280px; margin: 0 auto; }
+
+        /* Header */
+        .header { text-align: center; padding: 24px 0 36px; }
+        .header h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(135deg, var(--accent-light), #a78bfa, #c084fc);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+            margin-bottom: 8px;
+        }
+        .header p { color: var(--text-secondary); font-size: 0.95rem; }
+
+        /* Grid Layout */
+        .main-grid {
+            display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start;
+        }
+        @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+
+        /* Card */
+        .card {
+            background: var(--bg-secondary); border-radius: 16px; padding: 24px;
+            border: 1px solid var(--border); box-shadow: var(--shadow);
+        }
+        .card-title {
+            font-size: 1.1rem; font-weight: 600; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .card-title .icon { font-size: 1.3rem; }
+
+        /* Inputs */
+        .input-group { margin-bottom: 16px; }
+        .input-group label {
+            display: block; font-size: 0.83rem; color: var(--text-secondary);
+            margin-bottom: 5px; font-weight: 500;
+        }
+        .input-row { display: flex; gap: 12px; }
+        .input-row .input-group { flex: 1; }
+        .input-wrapper { position: relative; }
+        .input-wrapper input {
+            width: 100%; padding: 10px 14px; padding-right: 60px;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary); font-size: 1rem;
+            outline: none; transition: border-color 0.2s;
+        }
+        .input-wrapper input:focus { border-color: var(--accent); }
+        .input-wrapper .suffix {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            color: var(--text-secondary); font-size: 0.83rem; font-weight: 500;
+        }
+
+        /* Slider */
+        .slider-container { margin-top: 8px; }
+        .slider-labels {
+            display: flex; justify-content: space-between;
+            font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 4px;
+        }
+        input[type="range"] {
+            -webkit-appearance: none; width: 100%; height: 6px;
+            background: linear-gradient(to right, var(--red), var(--orange), var(--green));
+            border-radius: 3px; outline: none; cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+            background: white; border: 3px solid var(--accent); cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .price-change-display { text-align: center; margin-top: 10px; font-size: 1.5rem; font-weight: 700; }
+
+        /* Quick Buttons */
+        .quick-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+        .quick-btn {
+            padding: 5px 11px; background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 8px; color: var(--text-secondary); font-size: 0.78rem;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .quick-btn:hover { border-color: var(--accent); color: var(--accent-light); background: rgba(99,102,241,0.1); }
+
+        .divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+        /* Stats row */
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+        @media (max-width: 960px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+        .stat-card {
+            background: var(--bg-secondary); border-radius: 14px; padding: 18px;
+            border: 1px solid var(--border); box-shadow: var(--shadow); text-align: center;
+        }
+        .stat-card .stat-icon { font-size: 1.8rem; margin-bottom: 6px; }
+        .stat-card .stat-value { font-size: 1.4rem; font-weight: 700; margin-bottom: 3px; }
+        .stat-card .stat-label { font-size: 0.8rem; color: var(--text-secondary); }
+
+        /* Result grid */
+        .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+        .result-item { background: var(--bg-card); border-radius: 12px; padding: 14px; }
+        .result-label { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px; }
+        .result-value { font-size: 1.2rem; font-weight: 700; }
+        .result-value.positive { color: var(--green); }
+        .result-value.negative { color: var(--red); }
+        .result-value.neutral { color: var(--orange); }
+
+        /* Tables */
+        .comparison-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.88rem; }
+        .comparison-table th {
+            text-align: left; padding: 10px 12px; background: var(--bg-card);
+            color: var(--text-secondary); font-weight: 500; font-size: 0.8rem;
+        }
+        .comparison-table th:first-child { border-radius: 8px 0 0 8px; }
+        .comparison-table th:last-child { border-radius: 0 8px 8px 0; }
+        .comparison-table td { padding: 10px 12px; border-bottom: 1px solid rgba(51,65,85,0.5); }
+        .comparison-table tr:last-child td { border-bottom: none; font-weight: 600; }
+
+        /* Chart */
+        .chart-container { position: relative; height: 320px; margin-top: 16px; }
+        .chart-container-sm { position: relative; height: 260px; margin-top: 12px; }
+
+        .right-col { display: flex; flex-direction: column; gap: 24px; }
+
+        /* Fee section */
+        .fee-box {
+            background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+            border-radius: 12px; padding: 18px; margin-top: 16px;
+        }
+        .fee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        .fee-item { background: var(--bg-card); border-radius: 10px; padding: 12px; }
+        .fee-item .fee-label { font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 3px; }
+        .fee-item .fee-val { font-size: 1.1rem; font-weight: 700; }
+        .fee-item .fee-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+
+        /* Educational - Why IL section */
+        .explain-section { margin-top: 24px; }
+        .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+        @media (max-width: 700px) { .explain-grid { grid-template-columns: 1fr; } }
+
+        .explain-card {
+            border-radius: 14px; padding: 20px;
+            border: 1px solid; position: relative; overflow: hidden;
+        }
+        .explain-card.up {
+            background: rgba(34,197,94,0.05); border-color: rgba(34,197,94,0.2);
+        }
+        .explain-card.down {
+            background: rgba(239,68,68,0.05); border-color: rgba(239,68,68,0.2);
+        }
+        .explain-card .explain-header {
+            font-size: 1.1rem; font-weight: 700; margin-bottom: 12px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .explain-card .explain-step {
+            padding: 10px 0; border-bottom: 1px solid rgba(148,163,184,0.1);
+            font-size: 0.88rem; line-height: 1.6;
+        }
+        .explain-card .explain-step:last-child { border-bottom: none; }
+        .explain-card .step-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 50%;
+            font-size: 0.73rem; font-weight: 700; margin-right: 8px; flex-shrink: 0;
+        }
+        .explain-card.up .step-num { background: rgba(34,197,94,0.2); color: var(--green); }
+        .explain-card.down .step-num { background: rgba(239,68,68,0.2); color: var(--red); }
+        .explain-num { font-weight: 700; color: var(--accent-light); }
+        .explain-loss { font-weight: 700; color: var(--red); }
+        .explain-gain { font-weight: 700; color: var(--green); }
+
+        .explain-summary {
+            background: var(--bg-card); border-radius: 12px; padding: 18px;
+            margin-top: 16px; line-height: 1.8; font-size: 0.9rem;
+        }
+        .explain-summary .key-point {
+            padding: 6px 0; display: flex; align-items: flex-start; gap: 8px;
+        }
+        .explain-summary .key-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 2px; }
+
+        /* Composition bar */
+        .comp-bar-container { margin-top: 16px; }
+        .comp-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .comp-bar-label { width: 90px; font-size: 0.8rem; color: var(--text-secondary); text-align: right; flex-shrink: 0; }
+        .comp-bar-wrap { flex: 1; height: 28px; border-radius: 6px; overflow: hidden; display: flex; background: var(--bg-primary); }
+        .comp-bar-usdt { background: var(--cyan); height: 100%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 600; }
+        .comp-bar-eth { background: var(--accent); height: 100%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 600; }
+        .comp-bar-values { width: 160px; font-size: 0.75rem; color: var(--text-secondary); flex-shrink: 0; }
+
+        /* Scenario table */
+        .scenario-table-wrapper { overflow-x: auto; margin-top: 16px; }
+        .scenario-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .scenario-table th, .scenario-table td { padding: 9px 12px; text-align: right; white-space: nowrap; }
+        .scenario-table th:first-child, .scenario-table td:first-child { text-align: left; }
+        .scenario-table th {
+            background: var(--bg-card); color: var(--text-secondary); font-weight: 500; position: sticky; top: 0;
+        }
+        .scenario-table th:first-child { border-radius: 8px 0 0 8px; }
+        .scenario-table th:last-child { border-radius: 0 8px 8px 0; }
+        .scenario-table td { border-bottom: 1px solid rgba(51,65,85,0.3); }
+        .scenario-table tr:hover td { background: rgba(99,102,241,0.05); }
+        .scenario-table tr.highlight-row td { background: rgba(99,102,241,0.1); font-weight: 600; }
+
+        /* Formula */
+        .formula-box {
+            background: var(--bg-card); border-radius: 12px; padding: 16px; margin-top: 12px;
+            font-family: 'Courier New', monospace; font-size: 0.83rem; line-height: 1.8; color: var(--text-secondary);
+        }
+        .formula-box .highlight { color: var(--accent-light); font-weight: 600; }
+
+        /* Symmetry table */
+        .sym-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 14px; }
+        .sym-table th {
+            padding: 10px 12px; background: var(--bg-card); color: var(--text-secondary);
+            font-weight: 500; text-align: center;
+        }
+        .sym-table th:first-child { border-radius: 8px 0 0 8px; text-align: left; }
+        .sym-table th:last-child { border-radius: 0 8px 8px 0; }
+        .sym-table td { padding: 10px 12px; border-bottom: 1px solid rgba(51,65,85,0.3); text-align: center; }
+        .sym-table td:first-child { text-align: left; }
+        .sym-table .arrow { font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <h1>🦄 DEX 无常损失模拟计算器</h1>
+        <p>基于 Uniswap V2 恒定乘积做市商 (AMM) · 真实手续费模拟 · 无常损失原理可视化</p>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-icon">💰</div>
+            <div class="stat-value" id="statLpValue">$60,000</div>
+            <div class="stat-label">LP 持仓总价值</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🔥</div>
+            <div class="stat-value negative" id="statILPercent">0.00%</div>
+            <div class="stat-label">无常损失率</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💸</div>
+            <div class="stat-value negative" id="statILAmount">$0.00</div>
+            <div class="stat-label">无常损失金额</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🏦</div>
+            <div class="stat-value" id="statNetPnL" style="color:var(--green)">$0.00</div>
+            <div class="stat-label">净盈亏（含手续费）</div>
+        </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="main-grid">
+        <!-- Left: Input Panel -->
+        <div>
+            <div class="card">
+                <div class="card-title"><span class="icon">⚙️</span> 流动池参数设置</div>
+
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>你投入的 USDT</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="initUSDT" value="30000" min="0" step="100">
+                            <span class="suffix">USDT</span>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>你投入的 ETH</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="initETH" value="10" min="0" step="0.1">
+                            <span class="suffix">ETH</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+                <div class="card-title" style="margin-bottom:14px"><span class="icon">🏊</span> 池子 & 手续费参数</div>
+
+                <div class="input-group">
+                    <label>池子总 TVL（总锁仓量）</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="poolTVL" value="10000000" min="0" step="100000">
+                        <span class="suffix">USDT</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Uniswap 手续费率（每笔交易）</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="feeRate" value="0.04" min="0" step="0.01">
+                        <span class="suffix">%</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>池子日交易量</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="dailyVolume" value="5000000" min="0" step="100000">
+                        <span class="suffix">USDT</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>持仓天数</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="holdDays" value="30" min="1" step="1">
+                        <span class="suffix">天</span>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+                <div class="card-title" style="margin-bottom:14px"><span class="icon">📈</span> ETH 价格变动</div>
+
+                <div class="input-group">
+                    <label>新的 ETH 价格</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="newPrice" value="3000" min="0" step="10">
+                        <span class="suffix">USDT</span>
+                    </div>
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-labels"><span>-90%</span><span>0%</span><span>+200%</span><span>+500%</span></div>
+                    <input type="range" id="priceSlider" min="-90" max="500" value="0" step="1">
+                </div>
+                <div class="price-change-display">
+                    <span style="color:var(--text-secondary)">价格变动: </span>
+                    <span id="priceChangeText" style="color:var(--text-secondary)">0.00%</span>
+                </div>
+                <div class="quick-buttons">
+                    <button class="quick-btn" onclick="setChange(-50)">-50%</button>
+                    <button class="quick-btn" onclick="setChange(-30)">-30%</button>
+                    <button class="quick-btn" onclick="setChange(-10)">-10%</button>
+                    <button class="quick-btn" onclick="setChange(0)">0%</button>
+                    <button class="quick-btn" onclick="setChange(10)">+10%</button>
+                    <button class="quick-btn" onclick="setChange(30)">+30%</button>
+                    <button class="quick-btn" onclick="setChange(50)">+50%</button>
+                    <button class="quick-btn" onclick="setChange(100)">+100%</button>
+                    <button class="quick-btn" onclick="setChange(200)">+200%</button>
+                    <button class="quick-btn" onclick="setChange(500)">+500%</button>
+                </div>
+            </div>
+
+            <!-- Formula Card -->
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-title"><span class="icon">📐</span> 计算公式</div>
+                <div class="formula-box">
+                    <span class="highlight">恒定乘积：</span>x × y = k = <span id="formulaK">300,000</span><br>
+                    <span class="highlight">初始价格：</span>P₀ = $<span id="formulaP0">3,000</span><br><br>
+                    <span class="highlight">价格变动后：</span><br>
+                    &nbsp; y₁ = √(k / P₁)&nbsp;&nbsp;x₁ = √(k × P₁)<br><br>
+                    <span class="highlight">LP 价值 =</span> 2 × √(k × P₁)<br>
+                    <span class="highlight">HODL 价值 =</span> x₀ + y₀ × P₁<br>
+                    <span class="highlight">无常损失 =</span> LP - HODL（永远 ≤ 0）<br><br>
+                    <span class="highlight">手续费收入：</span><br>
+                    &nbsp; 日收入 = 日交易量 × 费率 × (你的LP / 池子TVL)<br>
+                    &nbsp; 你的池子占比 = <span id="formulaShare">0.60%</span><br>
+                    &nbsp; APR = 日收入 × 365 / 你的LP价值
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Results -->
+        <div class="right-col">
+
+            <!-- ===== Detailed Results ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📋</span> 详细计算结果</div>
+                <div class="result-grid">
+                    <div class="result-item">
+                        <div class="result-label">LP 中 USDT</div>
+                        <div class="result-value" id="resUSDT">30,000.00</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">LP 中 ETH</div>
+                        <div class="result-value" id="resETH">10.0000</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">LP 持仓总价值</div>
+                        <div class="result-value" id="resLPValue">$60,000.00</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">HODL 总价值</div>
+                        <div class="result-value" id="resHODLValue">$60,000.00</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">无常损失金额</div>
+                        <div class="result-value" id="resILAmount">$0.00</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="result-label">无常损失率</div>
+                        <div class="result-value" id="resILPercent">0.00%</div>
+                    </div>
+                </div>
+
+                <!-- Comparison Table -->
+                <table class="comparison-table">
+                    <thead>
+                        <tr><th>对比项</th><th>LP 做市</th><th>单纯持有(HODL)</th><th>差额</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>USDT</td>
+                            <td id="cmpLpUSDT">30,000.00</td>
+                            <td id="cmpHoldUSDT">30,000.00</td>
+                            <td id="cmpDiffUSDT">0.00</td>
+                        </tr>
+                        <tr>
+                            <td>ETH</td>
+                            <td id="cmpLpETH">10.0000</td>
+                            <td id="cmpHoldETH">10.0000</td>
+                            <td id="cmpDiffETH">0.0000</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600">总价值</td>
+                            <td id="cmpLpTotal">60,000.00</td>
+                            <td id="cmpHoldTotal">60,000.00</td>
+                            <td id="cmpDiffTotal">0.00</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- ===== Uniswap Fee Simulation ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🏦</span> Uniswap 真实手续费模拟</div>
+                <div style="font-size:0.88rem;color:var(--text-secondary);line-height:1.6;margin-bottom:14px">
+                    在 Uniswap 中，每笔交易的 <strong style="color:var(--accent-light)" id="dispFeeRate">0.04%</strong> 手续费会按比例分配给所有 LP。
+                    你的收益取决于：<strong>你的流动性占池子总 TVL 的比例</strong>。
+                </div>
+
+                <div class="fee-grid">
+                    <div class="fee-item">
+                        <div class="fee-label">你的池子占比</div>
+                        <div class="fee-val" id="feeShare" style="color:var(--accent-light)">0.60%</div>
+                        <div class="fee-sub">你的LP价值 / 池子总TVL</div>
+                    </div>
+                    <div class="fee-item">
+                        <div class="fee-label">每日手续费收入</div>
+                        <div class="fee-val" id="feeDailyIncome" style="color:var(--green)">$0.00</div>
+                        <div class="fee-sub">日交易量 × 费率 × 占比</div>
+                    </div>
+                    <div class="fee-item">
+                        <div class="fee-label">持仓期间总手续费</div>
+                        <div class="fee-val" id="feeTotalIncome" style="color:var(--green)">$0.00</div>
+                        <div class="fee-sub" id="feeHoldDaysLabel">30 天累计</div>
+                    </div>
+                    <div class="fee-item">
+                        <div class="fee-label">手续费年化收益率 (APR)</div>
+                        <div class="fee-val" id="feeAPR" style="color:var(--green)">0.00%</div>
+                        <div class="fee-sub">按当前交易量估算</div>
+                    </div>
+                    <div class="fee-item">
+                        <div class="fee-label">覆盖无常损失需要天数</div>
+                        <div class="fee-val" id="feeBreakEven" style="color:var(--orange)">0 天</div>
+                        <div class="fee-sub">日手续费覆盖当前IL</div>
+                    </div>
+                    <div class="fee-item">
+                        <div class="fee-label">净盈亏 = 手续费 − |无常损失|</div>
+                        <div class="fee-val" id="feeNetPnL" style="color:var(--green)">$0.00</div>
+                        <div class="fee-sub" id="feeNetLabel">做LP是否划算？</div>
+                    </div>
+                </div>
+
+                <!-- Fee vs IL chart -->
+                <div class="chart-container-sm">
+                    <canvas id="feeILChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ===== LP Value vs HODL Chart ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📈</span> LP 价值 vs HODL 价值对比</div>
+                <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:8px">
+                    蓝线 = LP做市价值 &nbsp;|&nbsp; 橙线 = 单纯持有价值 &nbsp;|&nbsp; 两线之间的差距就是无常损失
+                </div>
+                <div class="chart-container">
+                    <canvas id="lpHodlChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ===== Asset Composition ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📊</span> 资产构成变化 — 看懂无常损失的关键</div>
+                <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:4px;line-height:1.6">
+                    AMM 会自动再平衡你的资产比例：ETH涨→卖ETH换USDT，ETH跌→卖USDT买ETH。<br>
+                    <strong style="color:var(--text-primary)">无论涨还是跌，你总是在"卖出表现好的资产，买入表现差的资产"</strong>——这就是无常损失的根源。
+                </div>
+                <div class="comp-bar-container" id="compBars"></div>
+            </div>
+
+            <!-- ===== WHY IL Section ===== -->
+            <div class="card explain-section">
+                <div class="card-title"><span class="icon">🧠</span> 为什么 ETH 涨或跌都会产生无常损失？</div>
+
+                <div class="explain-grid">
+                    <!-- Price UP -->
+                    <div class="explain-card up">
+                        <div class="explain-header">
+                            <span style="font-size:1.6rem">📈</span>
+                            <span style="color:var(--green)">当 ETH 价格上涨时</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">1</span>
+                            <span>套利者发现池中 ETH 价格低于市场价</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">2</span>
+                            <span>套利者向池中<strong>投入 USDT、取走 ETH</strong></span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">3</span>
+                            <span>你的 LP 中 ETH 变少、USDT 变多</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">4</span>
+                            <span id="explainUp">
+                                相当于你在 ETH 上涨途中不断卖出 ETH，<br>
+                                <span class="explain-loss">错过了 ETH 继续上涨的收益</span>
+                            </span>
+                        </div>
+                        <div class="explain-step" style="border:none;background:rgba(34,197,94,0.08);border-radius:8px;padding:12px;margin-top:4px">
+                            <div style="font-size:0.82rem">
+                                <strong>具体数字：</strong><span id="explainUpNums"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Price DOWN -->
+                    <div class="explain-card down">
+                        <div class="explain-header">
+                            <span style="font-size:1.6rem">📉</span>
+                            <span style="color:var(--red)">当 ETH 价格下跌时</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">1</span>
+                            <span>套利者发现池中 ETH 价格高于市场价</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">2</span>
+                            <span>套利者向池中<strong>投入 ETH、取走 USDT</strong></span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">3</span>
+                            <span>你的 LP 中 USDT 变少、ETH 变多</span>
+                        </div>
+                        <div class="explain-step">
+                            <span class="step-num">4</span>
+                            <span id="explainDown">
+                                相当于你在 ETH 下跌途中不断买入 ETH，<br>
+                                <span class="explain-loss">买入了持续贬值的资产</span>
+                            </span>
+                        </div>
+                        <div class="explain-step" style="border:none;background:rgba(239,68,68,0.08);border-radius:8px;padding:12px;margin-top:4px">
+                            <div style="font-size:0.82rem">
+                                <strong>具体数字：</strong><span id="explainDownNums"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Symmetry Table -->
+                <div style="margin-top:20px">
+                    <div style="font-size:0.95rem;font-weight:600;margin-bottom:4px">🔄 涨跌对称性：无常损失对比</div>
+                    <div style="font-size:0.83rem;color:var(--text-secondary);margin-bottom:8px">同样幅度的涨跌都会产生无常损失，但<strong>下跌造成的损失更大</strong>（因为资产总值本身也在缩水）</div>
+                    <table class="sym-table" id="symTable">
+                        <thead>
+                            <tr>
+                                <th>价格变动</th>
+                                <th>ETH 价格</th>
+                                <th>LP 价值</th>
+                                <th>HODL 价值</th>
+                                <th>无常损失</th>
+                                <th>IL %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="symBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Core Insight -->
+                <div class="explain-summary">
+                    <div style="font-size:1rem;font-weight:700;margin-bottom:10px">💡 核心结论</div>
+                    <div class="key-point">
+                        <span class="key-icon">⚖️</span>
+                        <span><strong>AMM 的本质是自动再平衡</strong>：恒定乘积公式 x×y=k 强制维持两种资产的价值比为 50:50，价格变动时自动"卖高买低"。</span>
+                    </div>
+                    <div class="key-point">
+                        <span class="key-icon">📐</span>
+                        <span><strong>数学证明</strong>：LP 价值 = 2√(k×P)，HODL 价值 = x₀+y₀×P。由<strong>算术-几何均值不等式</strong>可证：LP价值 ≤ HODL价值，<span style="color:var(--red)">等号仅在价格不变时成立</span>。</span>
+                    </div>
+                    <div class="key-point">
+                        <span class="key-icon">🔄</span>
+                        <span><strong>涨也亏，跌也亏</strong>：涨时你提前卖了升值资产（ETH），跌时你接盘了贬值资产（ETH）。<strong>只要价格偏离初始值，就一定有损失</strong>。</span>
+                    </div>
+                    <div class="key-point">
+                        <span class="key-icon">💰</span>
+                        <span><strong>手续费是唯一的对冲</strong>：LP 通过赚取交易手续费来弥补无常损失。当手续费收入 > 无常损失时，做 LP 才是划算的。</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== How Uniswap Reduces IL ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🛡️</span> Uniswap 如何减少无常损失？</div>
+                <div style="font-size:0.88rem;color:var(--text-secondary);line-height:1.6;margin-bottom:16px">
+                    无常损失是 AMM 的数学本质，<strong style="color:var(--text-primary)">无法完全消除</strong>，但 Uniswap 各版本通过多种机制帮助 LP 降低影响：
+                </div>
+
+                <!-- V2 → V3 → V4 Evolution -->
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px">
+                    <!-- V2 -->
+                    <div style="background:var(--bg-card);border-radius:14px;padding:18px;border-left:4px solid var(--orange)">
+                        <div style="font-size:1rem;font-weight:700;color:var(--orange);margin-bottom:8px">🦄 Uniswap V2</div>
+                        <div style="font-size:0.82rem;color:var(--text-secondary);line-height:1.7">
+                            <div style="margin-bottom:6px"><strong style="color:var(--text-primary)">恒定乘积 x×y=k</strong></div>
+                            <div>• 统一费率 <strong>0.3%</strong></div>
+                            <div>• 全价格范围流动性</div>
+                            <div>• 资本效率低</div>
+                            <div style="margin-top:6px;padding:6px 8px;background:rgba(245,158,11,0.1);border-radius:6px;font-size:0.78rem">
+                                💡 减少IL方式：<strong>靠 0.3% 手续费覆盖</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- V3 -->
+                    <div style="background:var(--bg-card);border-radius:14px;padding:18px;border-left:4px solid var(--accent-light)">
+                        <div style="font-size:1rem;font-weight:700;color:var(--accent-light);margin-bottom:8px">🦄 Uniswap V3</div>
+                        <div style="font-size:0.82rem;color:var(--text-secondary);line-height:1.7">
+                            <div style="margin-bottom:6px"><strong style="color:var(--text-primary)">集中流动性 (Concentrated Liquidity)</strong></div>
+                            <div>• 多费率：0.01%/0.05%/0.3%/1%</div>
+                            <div>• LP 可选价格区间</div>
+                            <div>• 资本效率提高 <strong>4000x</strong></div>
+                            <div style="margin-top:6px;padding:6px 8px;background:rgba(129,140,248,0.1);border-radius:6px;font-size:0.78rem">
+                                💡 减少IL方式：<strong>更高手续费收入 + 精准区间管理</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- V4 -->
+                    <div style="background:var(--bg-card);border-radius:14px;padding:18px;border-left:4px solid var(--green)">
+                        <div style="font-size:1rem;font-weight:700;color:var(--green);margin-bottom:8px">🦄 Uniswap V4</div>
+                        <div style="font-size:0.82rem;color:var(--text-secondary);line-height:1.7">
+                            <div style="margin-bottom:6px"><strong style="color:var(--text-primary)">Hooks 可编程池</strong></div>
+                            <div>• 自定义交易逻辑</div>
+                            <div>• 动态手续费</div>
+                            <div>• 内置预言机保护</div>
+                            <div style="margin-top:6px;padding:6px 8px;background:rgba(34,197,94,0.1);border-radius:6px;font-size:0.78rem">
+                                💡 减少IL方式：<strong>动态费率 + 抗MEV + 智能策略</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Strategies -->
+                <div style="font-size:1rem;font-weight:700;margin-bottom:14px">📋 六大减少无常损失的策略</div>
+
+                <!-- Strategy 1 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(99,102,241,0.2);color:var(--accent-light);font-weight:700;font-size:0.85rem;flex-shrink:0">1</span>
+                        <span style="font-weight:700;font-size:0.95rem">选择合适的费率层级（Fee Tier）</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div>Uniswap V3 提供 <strong style="color:var(--text-primary)">4 档费率</strong>，波动越大的交易对应选越高的费率：</div>
+                        <table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:0.82rem">
+                            <tr style="background:rgba(51,65,85,0.3)">
+                                <td style="padding:6px 10px;border-radius:6px 0 0 6px"><strong>费率</strong></td>
+                                <td style="padding:6px 10px"><strong>适用场景</strong></td>
+                                <td style="padding:6px 10px;border-radius:0 6px 6px 0"><strong>示例</strong></td>
+                            </tr>
+                            <tr><td style="padding:6px 10px;color:var(--green)">0.01%</td><td style="padding:6px 10px">稳定币对</td><td style="padding:6px 10px">USDC/USDT</td></tr>
+                            <tr><td style="padding:6px 10px;color:var(--cyan)">0.05%</td><td style="padding:6px 10px">相关性高的资产</td><td style="padding:6px 10px">ETH/stETH</td></tr>
+                            <tr><td style="padding:6px 10px;color:var(--accent-light)">0.30%</td><td style="padding:6px 10px">主流交易对</td><td style="padding:6px 10px">ETH/USDC</td></tr>
+                            <tr><td style="padding:6px 10px;color:var(--orange)">1.00%</td><td style="padding:6px 10px">高波动/长尾资产</td><td style="padding:6px 10px">MEME/ETH</td></tr>
+                        </table>
+                        <div style="margin-top:8px;padding:8px 10px;background:rgba(6,182,212,0.08);border-radius:6px">
+                            ⚡ <strong>核心逻辑</strong>：波动越大 → IL 越高 → 需要更高费率来补偿。费率选错，手续费可能完全覆盖不了 IL。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy 2 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(34,197,94,0.2);color:var(--green);font-weight:700;font-size:0.85rem;flex-shrink:0">2</span>
+                        <span style="font-weight:700;font-size:0.95rem">集中流动性 — 放大手续费收入（V3 核心）</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
+                            <div style="padding:10px;background:rgba(245,158,11,0.08);border-radius:8px;text-align:center">
+                                <div style="font-size:0.78rem;margin-bottom:4px">V2：全范围流动性</div>
+                                <div style="font-size:0.78rem">价格 $0 → $∞</div>
+                                <div style="font-size:1.1rem;font-weight:700;color:var(--orange);margin-top:4px">资本利用率 ~0.5%</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(34,197,94,0.08);border-radius:8px;text-align:center">
+                                <div style="font-size:0.78rem;margin-bottom:4px">V3：集中到 ±5% 区间</div>
+                                <div style="font-size:0.78rem">如 ETH $2,850-$3,150</div>
+                                <div style="font-size:1.1rem;font-weight:700;color:var(--green);margin-top:4px">资本利用率 ~20x ↑</div>
+                            </div>
+                        </div>
+                        <div>
+                            <strong style="color:var(--text-primary)">原理</strong>：把流动性集中在价格可能波动的范围内，同样的资金能获得 <strong style="color:var(--green)">数十倍</strong> 的手续费收入。
+                        </div>
+                        <div style="margin-top:8px;padding:8px 10px;background:rgba(239,68,68,0.08);border-radius:6px">
+                            ⚠️ <strong>注意</strong>：集中流动性是一把双刃剑——手续费放大的同时，<strong style="color:var(--red)">IL 也被放大了</strong>。价格超出你设定的区间后，你的LP会100%变成单一资产（最不值钱的那个）。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy 3 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(6,182,212,0.2);color:var(--cyan);font-weight:700;font-size:0.85rem;flex-shrink:0">3</span>
+                        <span style="font-weight:700;font-size:0.95rem">选择低波动性交易对</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div>无常损失的大小取决于 <strong style="color:var(--text-primary)">价格偏离程度</strong>，与方向无关。选择天然低波动的交易对是最直接的策略：</div>
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+                            <div style="padding:10px;background:rgba(34,197,94,0.08);border-radius:8px;text-align:center">
+                                <div style="font-size:0.9rem;font-weight:700;color:var(--green)">极低 IL</div>
+                                <div style="font-size:0.78rem;margin-top:4px">USDC/USDT<br>DAI/USDC</div>
+                                <div style="font-size:0.73rem;margin-top:4px;color:var(--green)">IL ≈ 0%</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(245,158,11,0.08);border-radius:8px;text-align:center">
+                                <div style="font-size:0.9rem;font-weight:700;color:var(--orange)">较低 IL</div>
+                                <div style="font-size:0.78rem;margin-top:4px">ETH/stETH<br>WBTC/BTC</div>
+                                <div style="font-size:0.73rem;margin-top:4px;color:var(--orange)">IL < 0.5%</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(239,68,68,0.08);border-radius:8px;text-align:center">
+                                <div style="font-size:0.9rem;font-weight:700;color:var(--red)">高 IL 风险</div>
+                                <div style="font-size:0.78rem;margin-top:4px">MEME/ETH<br>新币/USDT</div>
+                                <div style="font-size:0.73rem;margin-top:4px;color:var(--red)">IL 可达 50%+</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy 4 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(245,158,11,0.2);color:var(--orange);font-weight:700;font-size:0.85rem;flex-shrink:0">4</span>
+                        <span style="font-weight:700;font-size:0.95rem">动态费率 + 抗 MEV（V4 Hooks）</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div>Uniswap V4 通过 <strong style="color:var(--text-primary)">Hooks 系统</strong> 实现了智能化的 IL 减轻：</div>
+                        <div style="margin-top:10px">
+                            <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
+                                <span style="color:var(--green);flex-shrink:0">✅</span>
+                                <span><strong>动态手续费</strong>：根据市场波动自动调整费率。波动大时提高费率（补偿IL），稳定时降低费率（吸引交易量）</span>
+                            </div>
+                            <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
+                                <span style="color:var(--green);flex-shrink:0">✅</span>
+                                <span><strong>抗三明治攻击（MEV保护）</strong>：通过 Hook 检测并阻止套利机器人的三明治攻击，这些攻击是 LP 损失的重要来源</span>
+                            </div>
+                            <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
+                                <span style="color:var(--green);flex-shrink:0">✅</span>
+                                <span><strong>TWAP 预言机订单</strong>：用时间加权价格执行大额交易，减少对池子价格的冲击</span>
+                            </div>
+                            <div style="display:flex;align-items:flex-start;gap:8px">
+                                <span style="color:var(--green);flex-shrink:0">✅</span>
+                                <span><strong>自动再平衡 Hook</strong>：当价格偏离时自动调整LP的价格区间，避免"超出范围"导致的单边亏损</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy 5 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(239,68,68,0.2);color:var(--red);font-weight:700;font-size:0.85rem;flex-shrink:0">5</span>
+                        <span style="font-weight:700;font-size:0.95rem">主动管理 LP 仓位</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div>通过主动管理策略控制 IL 风险：</div>
+                        <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                            <div style="padding:10px;background:rgba(99,102,241,0.08);border-radius:8px">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:4px">🔄 定期再平衡</div>
+                                <div style="font-size:0.78rem">当价格偏离初始值较大时，撤出流动性并以新价格重新入池。"重置"IL 起点。</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(99,102,241,0.08);border-radius:8px">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:4px">📊 区间调整</div>
+                                <div style="font-size:0.78rem">V3 LP 可以根据市场走势调整价格区间。震荡市用窄区间，趋势市用宽区间。</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(99,102,241,0.08);border-radius:8px">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:4px">🛡️ 对冲策略</div>
+                                <div style="font-size:0.78rem">同时做空 ETH（如在合约平台）来对冲 ETH 价格变动，锁定手续费纯收益。</div>
+                            </div>
+                            <div style="padding:10px;background:rgba(99,102,241,0.08);border-radius:8px">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:4px">⏰ 止损撤出</div>
+                                <div style="font-size:0.78rem">设定 IL 阈值（如 -5%），达到后立即撤出。避免"温水煮青蛙"式的持续损失。</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy 6 -->
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                        <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(192,132,252,0.2);color:#c084fc;font-weight:700;font-size:0.85rem;flex-shrink:0">6</span>
+                        <span style="font-weight:700;font-size:0.95rem">利用自动化 LP 管理协议</span>
+                    </div>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-left:38px">
+                        <div>生态中有多个协议专门帮助 LP 自动管理仓位，减少 IL：</div>
+                        <div style="margin-top:10px">
+                            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                                <div style="padding:8px 14px;background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.2);border-radius:8px;font-size:0.82rem">
+                                    <strong>Arrakis Finance</strong> — 自动集中流动性管理
+                                </div>
+                                <div style="padding:8px 14px;background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.2);border-radius:8px;font-size:0.82rem">
+                                    <strong>Gamma Strategies</strong> — 主动 LP 策略
+                                </div>
+                                <div style="padding:8px 14px;background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.2);border-radius:8px;font-size:0.82rem">
+                                    <strong>Bunni (by Timeless)</strong> — V3 LP 聚合
+                                </div>
+                                <div style="padding:8px 14px;background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.2);border-radius:8px;font-size:0.82rem">
+                                    <strong>Maverick Protocol</strong> — 自动价格跟随
+                                </div>
+                            </div>
+                            <div style="margin-top:10px;padding:8px 10px;background:rgba(192,132,252,0.08);border-radius:6px">
+                                这些协议的核心思路：<strong>自动调整价格区间 + 复投手续费 + 优化 gas</strong>，用"机器人策略"代替手动管理。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary -->
+                <div class="explain-summary" style="border:1px solid rgba(99,102,241,0.3)">
+                    <div style="font-size:1rem;font-weight:700;margin-bottom:12px">🎯 总结：减少无常损失的核心思路</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.85rem">
+                        <div style="padding:10px;background:rgba(34,197,94,0.06);border-radius:8px">
+                            <div style="font-weight:600;color:var(--green);margin-bottom:4px">增加手续费收入 ↑</div>
+                            <div style="color:var(--text-secondary);font-size:0.8rem">选高费率 | 集中流动性 | 高交易量池</div>
+                        </div>
+                        <div style="padding:10px;background:rgba(6,182,212,0.06);border-radius:8px">
+                            <div style="font-weight:600;color:var(--cyan);margin-bottom:4px">降低价格偏离 ↓</div>
+                            <div style="color:var(--text-secondary);font-size:0.8rem">选低波动对 | 稳定币对 | LST 对</div>
+                        </div>
+                        <div style="padding:10px;background:rgba(99,102,241,0.06);border-radius:8px">
+                            <div style="font-weight:600;color:var(--accent-light);margin-bottom:4px">主动管理仓位 ⚙️</div>
+                            <div style="color:var(--text-secondary);font-size:0.8rem">调整区间 | 再平衡 | 止损 | 对冲</div>
+                        </div>
+                        <div style="padding:10px;background:rgba(192,132,252,0.06);border-radius:8px">
+                            <div style="font-weight:600;color:#c084fc;margin-bottom:4px">利用新技术 🔬</div>
+                            <div style="color:var(--text-secondary);font-size:0.8rem">V4 Hooks | 动态费率 | 抗MEV</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:14px;padding:10px 12px;background:rgba(239,68,68,0.06);border-radius:8px;font-size:0.85rem;text-align:center">
+                        ⚠️ <strong>记住</strong>：无常损失是 AMM 的<strong style="color:var(--red)">数学必然</strong>，所有策略都只是<strong>减轻</strong>而非消除。<br>
+                        做 LP 的终极判断标准：<strong style="color:var(--green)">手续费收入 > 无常损失</strong> → 划算 &nbsp;|&nbsp; <strong style="color:var(--red)">手续费收入 < 无常损失</strong> → 不划算
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== IL Curve Chart ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📉</span> 无常损失率曲线</div>
+                <div class="chart-container">
+                    <canvas id="ilChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ===== Scenario Table ===== -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🔢</span> 多场景对比表</div>
+                <div class="scenario-table-wrapper">
+                    <table class="scenario-table">
+                        <thead>
+                            <tr>
+                                <th>价格变动</th>
+                                <th>ETH价格</th>
+                                <th>LP中USDT</th>
+                                <th>LP中ETH</th>
+                                <th>LP价值</th>
+                                <th>HODL价值</th>
+                                <th>无常损失</th>
+                                <th>IL%</th>
+                                <th>手续费收入</th>
+                                <th>净盈亏</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scenarioBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============ DOM Elements ============
+const initUSDTInput = document.getElementById('initUSDT');
+const initETHInput = document.getElementById('initETH');
+const poolTVLInput = document.getElementById('poolTVL');
+const feeRateInput = document.getElementById('feeRate');
+const dailyVolumeInput = document.getElementById('dailyVolume');
+const holdDaysInput = document.getElementById('holdDays');
+const newPriceInput = document.getElementById('newPrice');
+const priceSlider = document.getElementById('priceSlider');
+
+let ilChart = null, lpHodlChart = null, feeILChart = null;
+
+// ============ Utility ============
+function fmt(n, d = 2) {
+    return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+// ============ Core AMM Calculation ============
+function calcAMM(x0, y0, newPrice) {
+    const p0 = x0 / y0;
+    const k = x0 * y0;
+    const p1 = newPrice;
+    const newY = Math.sqrt(k / p1);
+    const newX = Math.sqrt(k * p1);
+    const lpValue = newX + newY * p1;  // = 2 * sqrt(k * p1)
+    const hodlValue = x0 + y0 * p1;
+    const ilAmount = lpValue - hodlValue;
+    const ilPercent = (lpValue / hodlValue - 1) * 100;
+    return { p0, k, p1, newX, newY, lpValue, hodlValue, ilAmount, ilPercent };
+}
+
+// ============ Fee Calculation (Uniswap Realistic) ============
+function calcFees(userLP, poolTVL, feeRate, dailyVolume, holdDays) {
+    // User's share of the pool
+    const share = poolTVL > 0 ? userLP / poolTVL : 0;
+    // Daily fee for the whole pool
+    const dailyPoolFee = dailyVolume * feeRate;
+    // User's daily fee income
+    const dailyIncome = dailyPoolFee * share;
+    // Total income over holding period
+    const totalIncome = dailyIncome * holdDays;
+    // APR estimation
+    const apr = userLP > 0 ? (dailyIncome * 365 / userLP) * 100 : 0;
+    return { share, dailyPoolFee, dailyIncome, totalIncome, apr };
+}
+
+// ============ Main Calculate ============
+function calculate() {
+    const x0 = parseFloat(initUSDTInput.value) || 0;
+    const y0 = parseFloat(initETHInput.value) || 0;
+    const poolTVL = parseFloat(poolTVLInput.value) || 0;
+    const feeRate = (parseFloat(feeRateInput.value) || 0) / 100;
+    const dailyVolume = parseFloat(dailyVolumeInput.value) || 0;
+    const holdDays = parseInt(holdDaysInput.value) || 0;
+    const newPrice = parseFloat(newPriceInput.value) || 0;
+
+    if (x0 <= 0 || y0 <= 0 || newPrice <= 0) return;
+
+    const amm = calcAMM(x0, y0, newPrice);
+    const { p0, k, p1, newX, newY, lpValue, hodlValue, ilAmount, ilPercent } = amm;
+    const priceChange = ((p1 - p0) / p0) * 100;
+
+    // User's initial LP value
+    const userInitLP = x0 + y0 * p0; // = 2 * x0
+    const fees = calcFees(userInitLP, poolTVL, feeRate, dailyVolume, holdDays);
+    const netPnL = ilAmount + fees.totalIncome;
+    const breakEvenDays = fees.dailyIncome > 0 && ilAmount < 0 ? Math.ceil(Math.abs(ilAmount) / fees.dailyIncome) : 0;
+
+    // ---- Update Stats ----
+    document.getElementById('statLpValue').textContent = '$' + fmt(lpValue);
+
+    const statIL = document.getElementById('statILPercent');
+    statIL.textContent = fmt(ilPercent, 2) + '%';
+    statIL.className = 'stat-value ' + (ilPercent < -0.01 ? 'negative' : 'neutral');
+
+    const statILAmt = document.getElementById('statILAmount');
+    statILAmt.textContent = '$' + fmt(ilAmount);
+    statILAmt.className = 'stat-value ' + (ilAmount < -0.01 ? 'negative' : 'neutral');
+
+    const statNet = document.getElementById('statNetPnL');
+    statNet.textContent = (netPnL >= 0 ? '+$' : '-$') + fmt(Math.abs(netPnL));
+    statNet.style.color = netPnL >= 0 ? 'var(--green)' : 'var(--red)';
+
+    // ---- Results ----
+    document.getElementById('resUSDT').textContent = fmt(newX);
+    document.getElementById('resETH').textContent = fmt(newY, 4);
+    document.getElementById('resLPValue').textContent = '$' + fmt(lpValue);
+    document.getElementById('resHODLValue').textContent = '$' + fmt(hodlValue);
+
+    const resILAmt = document.getElementById('resILAmount');
+    resILAmt.textContent = '$' + fmt(ilAmount);
+    resILAmt.className = 'result-value ' + (ilAmount < -0.01 ? 'negative' : 'neutral');
+    const resILPct = document.getElementById('resILPercent');
+    resILPct.textContent = fmt(ilPercent, 4) + '%';
+    resILPct.className = 'result-value ' + (ilPercent < -0.01 ? 'negative' : 'neutral');
+
+    // Price change display
+    const pctText = document.getElementById('priceChangeText');
+    pctText.textContent = (priceChange >= 0 ? '+' : '') + fmt(priceChange) + '%';
+    pctText.style.color = priceChange > 0.01 ? 'var(--green)' : priceChange < -0.01 ? 'var(--red)' : 'var(--text-secondary)';
+
+    // ---- Fee section ----
+    document.getElementById('dispFeeRate').textContent = (feeRate * 100).toFixed(2) + '%';
+    document.getElementById('feeShare').textContent = fmt(fees.share * 100, 2) + '%';
+    document.getElementById('feeDailyIncome').textContent = '$' + fmt(fees.dailyIncome);
+    document.getElementById('feeTotalIncome').textContent = '$' + fmt(fees.totalIncome);
+    document.getElementById('feeHoldDaysLabel').textContent = holdDays + ' 天累计';
+    document.getElementById('feeAPR').textContent = fmt(fees.apr) + '%';
+    document.getElementById('feeBreakEven').textContent = ilAmount >= -0.01 ? '无需（无损失）' : (breakEvenDays > 0 ? breakEvenDays + ' 天' : '∞（无交易量）');
+    document.getElementById('feeBreakEven').style.color = ilAmount >= -0.01 ? 'var(--green)' : (breakEvenDays > 0 && breakEvenDays <= holdDays ? 'var(--green)' : 'var(--red)');
+
+    const feeNetEl = document.getElementById('feeNetPnL');
+    feeNetEl.textContent = (netPnL >= 0 ? '+$' : '-$') + fmt(Math.abs(netPnL));
+    feeNetEl.style.color = netPnL >= 0 ? 'var(--green)' : 'var(--red)';
+    document.getElementById('feeNetLabel').textContent = netPnL >= 0 ? '✅ 做LP划算！手续费覆盖了IL' : '❌ 手续费不足以覆盖无常损失';
+
+    // ---- Formula ----
+    document.getElementById('formulaK').textContent = fmt(k, 0);
+    document.getElementById('formulaP0').textContent = fmt(p0);
+    document.getElementById('formulaShare').textContent = fmt(fees.share * 100, 2) + '%';
+
+    // ---- Comparison table ----
+    document.getElementById('cmpLpUSDT').textContent = fmt(newX);
+    document.getElementById('cmpHoldUSDT').textContent = fmt(x0);
+    document.getElementById('cmpDiffUSDT').textContent = fmt(newX - x0);
+    document.getElementById('cmpLpETH').textContent = fmt(newY, 4);
+    document.getElementById('cmpHoldETH').textContent = fmt(y0, 4);
+    document.getElementById('cmpDiffETH').textContent = fmt(newY - y0, 4);
+    document.getElementById('cmpLpTotal').textContent = fmt(lpValue);
+    document.getElementById('cmpHoldTotal').textContent = fmt(hodlValue);
+    const diffEl = document.getElementById('cmpDiffTotal');
+    diffEl.textContent = fmt(ilAmount);
+    diffEl.style.color = ilAmount < -0.01 ? 'var(--red)' : 'inherit';
+
+    // ---- Educational explanations ----
+    updateExplain(x0, y0, k, p0);
+    updateCompBars(x0, y0, k, p0);
+    updateSymTable(x0, y0, k, p0);
+
+    // ---- Charts ----
+    updateLpHodlChart(x0, y0, k, p0);
+    updateILChart(x0, y0, k, p0);
+    updateFeeILChart(x0, y0, k, p0, poolTVL, feeRate, dailyVolume, holdDays, userInitLP);
+    updateScenarioTable(x0, y0, k, p0, priceChange, poolTVL, feeRate, dailyVolume, holdDays, userInitLP);
+}
+
+// ============ Explain Section ============
+function updateExplain(x0, y0, k, p0) {
+    // Price +50%
+    const pUp = p0 * 1.5;
+    const aUp = calcAMM(x0, y0, pUp);
+    document.getElementById('explainUpNums').innerHTML =
+        `ETH $${fmt(p0)} → $${fmt(pUp)} (+50%)<br>` +
+        `HODL: ${fmt(y0,2)} ETH + ${fmt(x0)} U = <span class="explain-gain">$${fmt(aUp.hodlValue)}</span><br>` +
+        `LP: ${fmt(aUp.newY,4)} ETH + ${fmt(aUp.newX)} U = $${fmt(aUp.lpValue)}<br>` +
+        `你少了 <span class="explain-loss">${fmt(y0 - aUp.newY, 4)} ETH</span>（被AMM卖掉了）<br>` +
+        `无常损失: <span class="explain-loss">$${fmt(aUp.ilAmount)}</span> (${fmt(aUp.ilPercent, 4)}%)`;
+
+    // Price -50%
+    const pDown = p0 * 0.5;
+    const aDown = calcAMM(x0, y0, pDown);
+    document.getElementById('explainDownNums').innerHTML =
+        `ETH $${fmt(p0)} → $${fmt(pDown)} (-50%)<br>` +
+        `HODL: ${fmt(y0,2)} ETH + ${fmt(x0)} U = <span class="explain-gain">$${fmt(aDown.hodlValue)}</span><br>` +
+        `LP: ${fmt(aDown.newY,4)} ETH + ${fmt(aDown.newX)} U = $${fmt(aDown.lpValue)}<br>` +
+        `你多了 <span class="explain-loss">${fmt(aDown.newY - y0, 4)} ETH</span>（AMM帮你买的贬值ETH）<br>` +
+        `无常损失: <span class="explain-loss">$${fmt(aDown.ilAmount)}</span> (${fmt(aDown.ilPercent, 4)}%)`;
+}
+
+// ============ Composition Bars ============
+function updateCompBars(x0, y0, k, p0) {
+    const container = document.getElementById('compBars');
+    const scenarios = [
+        { label: '初始 (0%)', pct: 0 },
+        { label: '跌 50%', pct: -50 },
+        { label: '跌 30%', pct: -30 },
+        { label: '涨 30%', pct: 30 },
+        { label: '涨 50%', pct: 50 },
+        { label: '涨 100%', pct: 100 },
+        { label: '涨 200%', pct: 200 },
+    ];
+
+    let html = '';
+    scenarios.forEach(s => {
+        const p1 = p0 * (1 + s.pct / 100);
+        const a = calcAMM(x0, y0, p1);
+        const usdtVal = a.newX;
+        const ethVal = a.newY * p1;
+        const total = usdtVal + ethVal;
+        const usdtPct = (usdtVal / total * 100).toFixed(1);
+        const ethPct = (ethVal / total * 100).toFixed(1);
+
+        html += `
+        <div class="comp-bar-row">
+            <div class="comp-bar-label">${s.label}</div>
+            <div class="comp-bar-wrap">
+                <div class="comp-bar-usdt" style="width:${usdtPct}%">${usdtPct}%</div>
+                <div class="comp-bar-eth" style="width:${ethPct}%">${ethPct}%</div>
+            </div>
+            <div class="comp-bar-values">
+                <span style="color:var(--cyan)">${fmt(usdtVal,0)}U</span> +
+                <span style="color:var(--accent-light)">${fmt(a.newY,2)}ETH</span>
+            </div>
+        </div>`;
+    });
+
+    html += `<div style="display:flex;gap:16px;margin-top:8px;font-size:0.78rem;color:var(--text-secondary)">
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--cyan);vertical-align:middle;margin-right:4px"></span>USDT 价值占比</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-right:4px"></span>ETH 价值占比</span>
+    </div>`;
+    container.innerHTML = html;
+}
+
+// ============ Symmetry Table ============
+function updateSymTable(x0, y0, k, p0) {
+    const body = document.getElementById('symBody');
+    const pairs = [10, 20, 30, 50, 75, 100, 200];
+    let html = '';
+    pairs.forEach(pct => {
+        const up = calcAMM(x0, y0, p0 * (1 + pct/100));
+        const dn = calcAMM(x0, y0, p0 * (1 - pct/100));
+        html += `<tr>
+            <td style="color:var(--green)">+${pct}%</td>
+            <td>$${fmt(p0*(1+pct/100))}</td>
+            <td>$${fmt(up.lpValue)}</td>
+            <td>$${fmt(up.hodlValue)}</td>
+            <td style="color:var(--red)">$${fmt(up.ilAmount)}</td>
+            <td style="color:var(--red)">${fmt(up.ilPercent,4)}%</td>
+        </tr>`;
+        if (pct < 100) {
+            html += `<tr>
+                <td style="color:var(--red)">-${pct}%</td>
+                <td>$${fmt(p0*(1-pct/100))}</td>
+                <td>$${fmt(dn.lpValue)}</td>
+                <td>$${fmt(dn.hodlValue)}</td>
+                <td style="color:var(--red)">$${fmt(dn.ilAmount)}</td>
+                <td style="color:var(--red)">${fmt(dn.ilPercent,4)}%</td>
+            </tr>`;
+        }
+    });
+    body.innerHTML = html;
+}
+
+// ============ LP vs HODL Chart ============
+function updateLpHodlChart(x0, y0, k, p0) {
+    const labels = [], lpData = [], hodlData = [], ilData = [];
+    for (let pct = -80; pct <= 300; pct += 5) {
+        const p1 = p0 * (1 + pct / 100);
+        if (p1 <= 0) continue;
+        const a = calcAMM(x0, y0, p1);
+        labels.push(pct + '%');
+        lpData.push(a.lpValue);
+        hodlData.push(a.hodlValue);
+        ilData.push(a.ilAmount);
+    }
+
+    const ctx = document.getElementById('lpHodlChart').getContext('2d');
+    if (lpHodlChart) {
+        lpHodlChart.data.labels = labels;
+        lpHodlChart.data.datasets[0].data = lpData;
+        lpHodlChart.data.datasets[1].data = hodlData;
+        lpHodlChart.data.datasets[2].data = ilData;
+        lpHodlChart.update('none');
+        return;
+    }
+    lpHodlChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'LP 做市价值',
+                    data: lpData,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99,102,241,0.08)',
+                    fill: false, tension: 0.3, pointRadius: 0, pointHitRadius: 10, borderWidth: 2.5
+                },
+                {
+                    label: 'HODL 持有价值',
+                    data: hodlData,
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245,158,11,0.08)',
+                    fill: false, tension: 0.1, pointRadius: 0, pointHitRadius: 10, borderWidth: 2.5
+                },
+                {
+                    label: '无常损失（差额）',
+                    data: ilData,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239,68,68,0.08)',
+                    fill: true, tension: 0.3, pointRadius: 0, pointHitRadius: 10, borderWidth: 1.5, borderDash: [5, 3]
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                tooltip: {
+                    backgroundColor: '#1a1d2e', titleColor: '#f1f5f9', bodyColor: '#94a3b8',
+                    borderColor: '#334155', borderWidth: 1, padding: 12,
+                    callbacks: {
+                        label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toFixed(2)
+                    }
+                },
+                legend: { labels: { color: '#94a3b8' } }
+            },
+            scales: {
+                x: { title: { display: true, text: '价格变动', color: '#94a3b8' }, ticks: { color: '#64748b', maxTicksLimit: 15 }, grid: { color: 'rgba(51,65,85,0.3)' } },
+                y: { title: { display: true, text: '价值 (USDT)', color: '#94a3b8' }, ticks: { color: '#64748b', callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: 'rgba(51,65,85,0.3)' } }
+            }
+        }
+    });
+}
+
+// ============ IL Curve Chart ============
+function updateILChart(x0, y0, k, p0) {
+    const labels = [], ilData = [];
+    for (let pct = -90; pct <= 500; pct += 5) {
+        const p1 = p0 * (1 + pct / 100);
+        if (p1 <= 0) continue;
+        const a = calcAMM(x0, y0, p1);
+        labels.push(pct + '%');
+        ilData.push(a.ilPercent);
+    }
+    const ctx = document.getElementById('ilChart').getContext('2d');
+    if (ilChart) {
+        ilChart.data.labels = labels;
+        ilChart.data.datasets[0].data = ilData;
+        ilChart.update('none');
+        return;
+    }
+    ilChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [{
+                label: '无常损失率 (%)', data: ilData,
+                borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)',
+                fill: true, tension: 0.4, pointRadius: 0, pointHitRadius: 10, borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                tooltip: {
+                    backgroundColor: '#1a1d2e', titleColor: '#f1f5f9', bodyColor: '#94a3b8',
+                    borderColor: '#334155', borderWidth: 1, padding: 12,
+                    callbacks: { label: ctx => '无常损失: ' + ctx.parsed.y.toFixed(4) + '%' }
+                },
+                legend: { labels: { color: '#94a3b8' } }
+            },
+            scales: {
+                x: { title: { display: true, text: '价格变动幅度', color: '#94a3b8' }, ticks: { color: '#64748b', maxTicksLimit: 15 }, grid: { color: 'rgba(51,65,85,0.3)' } },
+                y: { title: { display: true, text: '无常损失 (%)', color: '#94a3b8' }, ticks: { color: '#64748b', callback: v => v.toFixed(2) + '%' }, grid: { color: 'rgba(51,65,85,0.3)' } }
+            }
+        }
+    });
+}
+
+// ============ Fee vs IL Chart ============
+function updateFeeILChart(x0, y0, k, p0, poolTVL, feeRate, dailyVolume, holdDays, userInitLP) {
+    const labels = [], feeData = [], ilAbsData = [], netData = [];
+    const fees0 = calcFees(userInitLP, poolTVL, feeRate, dailyVolume, holdDays);
+
+    for (let pct = -80; pct <= 300; pct += 10) {
+        const p1 = p0 * (1 + pct / 100);
+        if (p1 <= 0) continue;
+        const a = calcAMM(x0, y0, p1);
+        labels.push(pct + '%');
+        feeData.push(fees0.totalIncome);
+        ilAbsData.push(Math.abs(a.ilAmount));
+        netData.push(fees0.totalIncome + a.ilAmount);
+    }
+
+    const ctx = document.getElementById('feeILChart').getContext('2d');
+    if (feeILChart) {
+        feeILChart.data.labels = labels;
+        feeILChart.data.datasets[0].data = feeData;
+        feeILChart.data.datasets[1].data = ilAbsData;
+        feeILChart.data.datasets[2].data = netData;
+        feeILChart.update('none');
+        return;
+    }
+    feeILChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: '手续费收入', data: feeData,
+                    borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.08)',
+                    fill: false, tension: 0.1, pointRadius: 0, borderWidth: 2, borderDash: [6, 3]
+                },
+                {
+                    label: '无常损失（绝对值）', data: ilAbsData,
+                    borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)',
+                    fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2
+                },
+                {
+                    label: '净盈亏', data: netData,
+                    borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)',
+                    fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                tooltip: {
+                    backgroundColor: '#1a1d2e', titleColor: '#f1f5f9', bodyColor: '#94a3b8',
+                    borderColor: '#334155', borderWidth: 1, padding: 12,
+                    callbacks: { label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toFixed(2) }
+                },
+                legend: { labels: { color: '#94a3b8', font: { size: 11 } } }
+            },
+            scales: {
+                x: { title: { display: true, text: '价格变动', color: '#94a3b8' }, ticks: { color: '#64748b', maxTicksLimit: 12 }, grid: { color: 'rgba(51,65,85,0.3)' } },
+                y: { title: { display: true, text: '金额 (USDT)', color: '#94a3b8' }, ticks: { color: '#64748b', callback: v => '$' + v.toFixed(0) }, grid: { color: 'rgba(51,65,85,0.3)' } }
+            }
+        }
+    });
+}
+
+// ============ Scenario Table ============
+function updateScenarioTable(x0, y0, k, p0, currentChange, poolTVL, feeRate, dailyVolume, holdDays, userInitLP) {
+    const scenarios = [-90, -75, -50, -30, -20, -10, 0, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+    const fees = calcFees(userInitLP, poolTVL, feeRate, dailyVolume, holdDays);
+    const tbody = document.getElementById('scenarioBody');
+    tbody.innerHTML = '';
+
+    scenarios.forEach(pct => {
+        const p1 = p0 * (1 + pct / 100);
+        if (p1 <= 0) return;
+        const a = calcAMM(x0, y0, p1);
+        const net = a.ilAmount + fees.totalIncome;
+        const isHL = Math.abs(pct - currentChange) < 3;
+        const tr = document.createElement('tr');
+        if (isHL) tr.className = 'highlight-row';
+        tr.innerHTML = `
+            <td>${pct >= 0 ? '+' : ''}${pct}%</td>
+            <td>$${fmt(p1)}</td>
+            <td>${fmt(a.newX)}</td>
+            <td>${fmt(a.newY, 4)}</td>
+            <td>$${fmt(a.lpValue)}</td>
+            <td>$${fmt(a.hodlValue)}</td>
+            <td style="color:${a.ilAmount < -0.01 ? 'var(--red)' : 'inherit'}">$${fmt(a.ilAmount)}</td>
+            <td style="color:${a.ilPercent < -0.01 ? 'var(--red)' : 'inherit'}">${fmt(a.ilPercent, 4)}%</td>
+            <td style="color:var(--green)">$${fmt(fees.totalIncome)}</td>
+            <td style="color:${net >= 0 ? 'var(--green)' : 'var(--red)'}">${net >= 0 ? '+' : ''}$${fmt(net)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ============ Event Handlers ============
+function setChange(pct) {
+    const p0 = (parseFloat(initUSDTInput.value) || 0) / (parseFloat(initETHInput.value) || 1);
+    newPriceInput.value = (p0 * (1 + pct / 100)).toFixed(2);
+    priceSlider.value = pct;
+    calculate();
+}
+
+priceSlider.addEventListener('input', function() {
+    const p0 = (parseFloat(initUSDTInput.value) || 0) / (parseFloat(initETHInput.value) || 1);
+    newPriceInput.value = (p0 * (1 + parseFloat(this.value) / 100)).toFixed(2);
+    calculate();
+});
+
+newPriceInput.addEventListener('input', function() {
+    const p0 = (parseFloat(initUSDTInput.value) || 0) / (parseFloat(initETHInput.value) || 1);
+    const pct = ((parseFloat(this.value) || 0) - p0) / p0 * 100;
+    priceSlider.value = Math.max(-90, Math.min(500, pct));
+    calculate();
+});
+
+[initUSDTInput, initETHInput, poolTVLInput, feeRateInput, dailyVolumeInput, holdDaysInput].forEach(el => {
+    el.addEventListener('input', function() {
+        const p0 = (parseFloat(initUSDTInput.value) || 0) / (parseFloat(initETHInput.value) || 1);
+        newPriceInput.value = (p0 * (1 + parseFloat(priceSlider.value) / 100)).toFixed(2);
+        calculate();
+    });
+});
+
+// ============ Init ============
+calculate();
+</script>
+</body>
+</html>
